@@ -1,0 +1,63 @@
+# Offline Security Analyst Copilot - local stack
+# Run: docker compose up --build
+#   API  -> http://localhost:8000  (docs at /docs)
+#   UI   -> http://localhost:8501
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: security-analyzer-api
+    ports:
+      - "8000:8000"
+    environment:
+      # DuckDB file lives on a persistent named volume (separate from logs).
+      SA_DATABASE_PATH: /app/db/security_analyzer.duckdb
+      # Default directory scanned by the ingestion pipeline.
+      SA_LOG_DIR: /app/data
+      # CPU keeps the default image lean; set to "auto" or "gpu" if you build a
+      # GPU-enabled image with the matching onnxruntime extra.
+      SA_DEVICE: cpu
+    volumes:
+      # Drop your raw log files into ./data on the host to ingest them.
+      - ./data:/app/data
+      # Persist the DuckDB database so it survives container restarts/rebuilds.
+      - sa_data:/app/db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else sys.exit(1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    image: security-analyzer-ui
+    ports:
+      - "8501:8501"
+    environment:
+      # The UI talks to the API service over the compose network.
+      API_BASE_URL: http://api:8000
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------------------
+  # OPTIONAL (Milestone 4): local LLM runtime via Ollama.
+  # Uncomment to enable. Then set SA_* / app config to point at it, e.g.
+  # http://ollama:11434. The first run will download models into the volume.
+  # ----------------------------------------------------------------------------
+  # ollama:
+  #   image: ollama/ollama
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - ollama_data:/root/.ollama
+  #   restart: unless-stopped
+
+volumes:
+  sa_data:
+  # ollama_data:

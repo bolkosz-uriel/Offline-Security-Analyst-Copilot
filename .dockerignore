@@ -1,0 +1,43 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches / build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases (rebuilt at runtime / persisted via volumes)
+*.duckdb
+*.duckdb.wal
+
+# ML model artifacts (mounted/downloaded separately)
+models/*.onnx
+models/*.bin
+
+# Generated reports
+reports/*
+
+# Version control & editor cruft
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# Environment & secrets
+.env
+*.env
+
+# Docs / CI that aren't needed in the image
+*.md
+!README.md
+
+# The UI builds from its own context (ui/Dockerfile)
+ui/

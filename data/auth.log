@@ -1,0 +1,6 @@
+Jun 18 09:01:12 web01 sshd[4410]: Accepted password for alice from 192.168.1.20 port 53122 ssh2
+Jun 18 09:02:33 web01 sshd[4412]: Failed password for bob from 203.0.113.7 port 51044 ssh2
+Jun 18 09:02:35 web01 sshd[4412]: Failed password for invalid user admin from 203.0.113.7 port 51046 ssh2
+Jun 18 09:02:37 web01 sshd[4412]: Failed password for invalid user root from 203.0.113.7 port 51048 ssh2
+Jun 18 09:03:01 web01 sudo[4500]: pam_unix(sudo:auth): authentication failure; logname=alice uid=1000 user=alice
+Jun 18 09:05:10 web01 sshd[4530]: Accepted publickey for carol from 10.0.0.15 port 60022 ssh2

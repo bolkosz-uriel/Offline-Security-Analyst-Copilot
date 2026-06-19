@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+.env
+
+# Poetry
+poetry.lock
+
+# DuckDB database files
+*.duckdb
+*.duckdb.wal
+
+# Trained ML artifacts
+models/*.pkl
+models/*.onnx
+
+# Generated reports
+reports/*.pdf
+
+# Tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/

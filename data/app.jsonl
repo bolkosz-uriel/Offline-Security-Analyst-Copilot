@@ -1,0 +1,4 @@
+{"timestamp": "2026-06-18T09:10:00Z", "level": "INFO", "hostname": "api01", "message": "request handled", "path": "/login", "status": 200, "user": "alice"}
+{"timestamp": "2026-06-18T09:10:05Z", "level": "WARNING", "hostname": "api01", "message": "slow query", "duration_ms": 1450, "path": "/search"}
+{"timestamp": "2026-06-18T09:10:09Z", "level": "ERROR", "hostname": "api02", "message": "unhandled exception", "path": "/checkout", "status": 500, "ip_address": "203.0.113.7"}
+{"timestamp": "2026-06-18T09:11:00Z", "level": "INFO", "hostname": "api01", "message": "request handled", "path": "/logout", "status": 200, "user": "bob"}

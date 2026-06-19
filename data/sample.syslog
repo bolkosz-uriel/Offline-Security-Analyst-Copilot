@@ -1,0 +1,5 @@
+Jun 18 08:12:01 web01 systemd[1]: Started Daily apt download activities.
+Jun 18 08:12:03 web01 kernel: [12345.678] EXT4-fs (sda1): mounted filesystem with ordered data mode
+Jun 18 08:13:45 web01 cron[2451]: (root) CMD (/usr/bin/backup.sh)
+Jun 18 08:15:10 db02 postgres[3310]: LOG: database system is ready to accept connections
+Jun 18 08:16:22 web01 nginx[1820]: 192.168.1.55 - GET /index.html 200

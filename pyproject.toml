@@ -16,6 +16,10 @@ pydantic = "^2.9.0"
 pydantic-settings = "^2.6.0"
 python-json-logger = "^2.0.7"
 syslog-rfc5424-parser = "^0.3.2"
+# Anomaly detection (Milestone 2): train Isolation Forest, export to ONNX.
+scikit-learn = "^1.5.0"
+skl2onnx = "^1.17.0"
+onnx = "^1.16.0"
 # CPU ONNX Runtime ships by default so hardware detection works out of the box.
 onnxruntime = "^1.19.0"
 # GPU runtimes are optional; install via the matching extra.

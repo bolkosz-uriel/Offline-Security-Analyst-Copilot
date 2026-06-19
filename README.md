@@ -7,7 +7,9 @@ attack-pattern clustering (HDBSCAN), local LLM summarization (Ollama), and PDF
 reporting.
 
 This repository currently implements **Milestone 1: Foundational Ingestion &
-Normalization**, plus the full modular scaffold and stubs for later milestones.
+Normalization** and **Milestone 2: Core Anomaly Detection** (Isolation Forest ->
+ONNX -> ONNX Runtime inference), plus the full modular scaffold and stubs for
+later milestones.
 
 ## Features (Milestone 1)
 
@@ -17,6 +19,16 @@ Normalization**, plus the full modular scaffold and stubs for later milestones.
 - Normalization into core Pydantic models and storage in DuckDB.
 - FastAPI service with `/health`, `/api/v1/ingest`, and `/api/v1/logs`.
 - Hardware-aware compute: auto-detects CPU vs GPU, with a manual override.
+
+## Features (Milestone 2)
+
+- DuckDB SQL feature engineering: one numeric row per `(hostname, hour)` window
+  (event counts, failed/successful auth, distinct source IPs, error/warning
+  counts).
+- Isolation Forest training (scikit-learn) exported to ONNX via `skl2onnx`.
+- ONNX Runtime inference wired to the resolved device, so it runs on GPU when
+  available and falls back to CPU otherwise.
+- `POST /api/v1/predict-anomaly` endpoint returning a normalized anomaly score.
 
 ## Requirements
 
@@ -56,6 +68,52 @@ Then:
 
 Interactive API docs are available at `http://127.0.0.1:8000/docs`.
 
+## Anomaly detection (Milestone 2)
+
+The anomaly pipeline turns normalized logs into a numeric feature matrix
+(aggregated per `(hostname, hour)` window in DuckDB), trains an Isolation Forest,
+and exports it to ONNX for hardware-aware inference via ONNX Runtime.
+
+### Train the model
+
+```bash
+# Trains on whatever is already ingested; if the store is empty it first
+# ingests the bundled data/ directory, then writes models/isolation_forest.onnx
+# plus a feature-column sidecar (models/isolation_forest.meta.json).
+poetry run python -m security_analyzer.ml_pipeline.train
+```
+
+### Predict
+
+`POST /api/v1/predict-anomaly` scores a single feature vector. The `features`
+field accepts either an ordered list (matching the feature columns) or a mapping
+keyed by feature name (missing names default to `0`):
+
+```bash
+# Ordered list: [total_events, failed_auth_count, success_auth_count,
+#                distinct_source_ips, error_count, warning_count]
+curl -X POST http://127.0.0.1:8000/api/v1/predict-anomaly \
+  -H "Content-Type: application/json" \
+  -d '{"features": [500, 480, 1, 300, 200, 50]}'
+
+# or keyed by name
+curl -X POST http://127.0.0.1:8000/api/v1/predict-anomaly \
+  -H "Content-Type: application/json" \
+  -d '{"features": {"failed_auth_count": 480, "distinct_source_ips": 300}}'
+```
+
+Response:
+
+```json
+{ "anomaly_score": 0.87, "is_anomaly": true, "device": "cpu" }
+```
+
+`anomaly_score` is normalized to `[0, 1]` where higher means more anomalous
+(`0.5` is the Isolation Forest decision boundary). The available feature names
+are also served at `GET /api/v1/predict-anomaly/features`. If the model has not
+been trained yet, the endpoint returns `503` with a helpful message instead of
+crashing.
+
 ## Configuration
 
 Settings are read from environment variables (prefix `SA_`) or a `.env` file:
@@ -85,7 +143,7 @@ src/security_analyzer/
   schemas/           API request/response models
   ingestion/         scanner, parsers, pipeline
   normalization/     parsed-record -> standardized schema
-  ml_pipeline/       anomaly detection + clustering (stubs)
+  ml_pipeline/       features + Isolation Forest training/ONNX inference (M2); clustering (stub)
   llm_integration/   Ollama integration (stub)
   api/v1/routes/     ingest, logs, incidents routers
   utils/             logging + hardware detection
@@ -104,7 +162,7 @@ poetry run pytest
 ## Roadmap
 
 - **M1 (done)**: Ingestion & normalization.
-- **M2**: Feature engineering in DuckDB + Isolation Forest -> ONNX inference.
+- **M2 (done)**: Feature engineering in DuckDB + Isolation Forest -> ONNX inference.
 - **M3**: HDBSCAN clustering of anomalies.
 - **M4**: Local LLM (Ollama) structured-output incident summaries.
 - **M5**: PDF reporting + simple UI + containerization.

@@ -21,6 +21,7 @@ poetry.lock
 # Trained ML artifacts
 models/*.pkl
 models/*.onnx
+models/*.meta.json
 
 # Generated reports
 reports/*.pdf

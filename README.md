@@ -1,10 +1,10 @@
 # Offline Security Analyst Copilot
 
 A local, offline-first AI log analyzer. It ingests diverse log formats, normalizes
-them into a single analytical store (DuckDB), and is designed to grow into a full
-incident-response copilot: anomaly detection (Isolation Forest + ONNX Runtime),
-attack-pattern clustering (HDBSCAN), local LLM summarization (Ollama), and PDF
-reporting.
+them into a single analytical store (DuckDB), and acts as a full incident-response
+copilot: anomaly detection (Isolation Forest + ONNX Runtime), attack-pattern
+clustering (HDBSCAN), local LLM summarization (Ollama), and PDF reporting, with a
+FastAPI backend, a Streamlit UI, and a Docker Compose stack.
 
 This repository implements the full roadmap: **Milestone 1: Foundational
 Ingestion & Normalization**, **Milestone 2: Core Anomaly Detection** (Isolation
@@ -96,9 +96,11 @@ curl http://127.0.0.1:8000/api/v1/incidents
 ## Requirements
 
 - Python 3.11+
-- [Poetry](https://python-poetry.org/)
+- [Poetry](https://python-poetry.org/) (recommended) — or plain `pip`.
 - (Optional, for live LLM summaries) [Ollama](https://ollama.com/) running
   locally with a small model pulled.
+- (Optional, for the web UI) Streamlit — its dependencies live in
+  `ui/requirements.txt`, not in `pyproject.toml`.
 
 ## Setup
 
@@ -116,6 +118,19 @@ poetry install -E gpu
 poetry install -E directml
 ```
 
+Prefer plain `pip`? Install the package (the `src/` layout is handled by the
+`poetry-core` build backend):
+
+```bash
+pip install .          # add  .[gpu]  or  .[directml]  for GPU runtimes
+```
+
+If you instead run straight from a source checkout without installing the
+package (e.g. a bare virtualenv), set `PYTHONPATH=src` so `security_analyzer`
+is importable, for example `PYTHONPATH=src uvicorn security_analyzer.main:app`.
+(`poetry install` / `pip install .` make this unnecessary, and `pytest` already
+sets it via `pyproject.toml`.)
+
 ## Running
 
 ```bash
@@ -132,6 +147,43 @@ Then:
 - Query normalized logs: `GET http://127.0.0.1:8000/api/v1/logs`
 
 Interactive API docs are available at `http://127.0.0.1:8000/docs`.
+
+## Web UI (Streamlit)
+
+A Streamlit dashboard (`ui/app.py`) provides health, ingestion, normalized-log
+browsing, and incident views on top of the API. Its dependencies are pinned in
+`ui/requirements.txt` (kept separate from `pyproject.toml`):
+
+```bash
+pip install -r ui/requirements.txt
+streamlit run ui/app.py
+```
+
+The UI serves on `http://127.0.0.1:8501` and talks to the API at
+`http://127.0.0.1:8000` by default; point it elsewhere with the `API_BASE_URL`
+environment variable.
+
+## Docker
+
+A `docker compose` stack runs the API, the Streamlit UI, and an Ollama service
+together:
+
+```bash
+docker compose up --build
+#   API -> http://localhost:8000  (docs at /docs)
+#   UI  -> http://localhost:8501
+#   Ollama -> http://localhost:11434
+```
+
+The first time, pull a model into the bundled Ollama service so summarization
+works:
+
+```bash
+docker compose exec ollama ollama pull llama3.2:1b
+```
+
+The DuckDB database and pulled models persist in named volumes; drop raw logs
+into `./data` (mounted into the API container) to ingest them.
 
 ## Anomaly detection (Milestone 2)
 
@@ -264,16 +316,24 @@ src/security_analyzer/
   reporting/         PDF incident report rendering (M5)
   api/v1/routes/     ingest, logs, predict, incidents/cluster/analyze, export-report routers
   utils/             logging + hardware detection
+ui/                  Streamlit dashboard (app.py, requirements.txt, Dockerfile)
 data/                sample logs
-models/              trained ML artifacts (later)
-reports/             generated PDF reports (later)
+models/              trained ML artifacts (generated)
+reports/             generated PDF reports (generated)
 tests/               unit + integration tests
+Dockerfile           API container image
+docker-compose.yml   API + Streamlit UI + Ollama stack
 ```
 
 ## Testing
 
+The suite has 39 unit + integration tests. `pytest` adds `src/` to the path
+automatically (via `pyproject.toml`), so no extra setup is needed:
+
 ```bash
 poetry run pytest
+# or, in an activated environment:
+pytest
 ```
 
 ## Roadmap

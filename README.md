@@ -6,11 +6,12 @@ incident-response copilot: anomaly detection (Isolation Forest + ONNX Runtime),
 attack-pattern clustering (HDBSCAN), local LLM summarization (Ollama), and PDF
 reporting.
 
-This repository currently implements **Milestone 1: Foundational Ingestion &
-Normalization**, **Milestone 2: Core Anomaly Detection** (Isolation Forest ->
-ONNX -> ONNX Runtime inference), and **Milestone 3: Attack-Pattern Clustering**
-(HDBSCAN over anomalous windows), plus the full modular scaffold and stubs for
-later milestones.
+This repository implements the full roadmap: **Milestone 1: Foundational
+Ingestion & Normalization**, **Milestone 2: Core Anomaly Detection** (Isolation
+Forest -> ONNX -> ONNX Runtime inference), **Milestone 3: Attack-Pattern
+Clustering** (HDBSCAN over anomalous windows), **Milestone 4: Local LLM
+Summarization** (Ollama structured outputs), and **Milestone 5: Reporting &
+Final Polish** (PDF export of enriched incidents).
 
 ## Features (Milestone 1)
 
@@ -62,10 +63,42 @@ curl -X POST http://127.0.0.1:8000/api/v1/cluster
 curl http://127.0.0.1:8000/api/v1/incidents
 ```
 
+## Features (Milestone 4)
+
+- **Local LLM incident summarization** via [Ollama](https://ollama.com/) using
+  **structured outputs**: the JSON schema derived from the Pydantic
+  `IncidentReportSchema` is passed to the model as the `format` constraint, so the
+  model is grammatically forced to emit conforming JSON, which we validate back
+  into the schema.
+- A small SLM (default `llama3.2:1b`, configurable via `SA_OLLAMA_MODEL`) keeps
+  the analysis offline and CPU-friendly. The resolved device is honored — CPU is
+  forced when no GPU is present.
+- `IncidentReportSchema` captures `title`, `summary`, `severity`, `confidence`,
+  `attack_chain_timeline`, and `remediation_steps`. Severity/confidence are
+  coerced leniently so small models' cosmetic quirks (e.g. `"High"`, `confidence:
+  95`) don't fail the whole report; structural errors still raise.
+- `POST /api/v1/incidents/{cluster_label}/analyze` gathers a cluster's log
+  evidence, calls the LLM, and **persists** the enriched analysis into the
+  `incidents` table (idempotently). It never crashes when Ollama is down:
+  `404` (unknown cluster), `503` (Ollama unreachable, with guidance), `502`
+  (model returned an invalid report).
+
+## Features (Milestone 5)
+
+- **Professional PDF reports** (ReportLab) rendered from an enriched incident:
+  severity/confidence header band, executive summary, numbered attack-chain
+  timeline, remediation steps, and a member-anomalies evidence table.
+- `GET /api/v1/export-report/{cluster_label}` fetches the analyzed incident and
+  streams back the PDF as a download. Returns `404` with guidance if the cluster
+  hasn't been analyzed yet. Reports are written under `settings.reports_dir`
+  (`./reports`, git-ignored).
+
 ## Requirements
 
 - Python 3.11+
 - [Poetry](https://python-poetry.org/)
+- (Optional, for live LLM summaries) [Ollama](https://ollama.com/) running
+  locally with a small model pulled.
 
 ## Setup
 
@@ -146,6 +179,54 @@ are also served at `GET /api/v1/predict-anomaly/features`. If the model has not
 been trained yet, the endpoint returns `503` with a helpful message instead of
 crashing.
 
+## Incident summarization with a local LLM (Milestone 4)
+
+The analyzer enriches each clustered attack pattern into a human-readable
+incident using a **local** LLM through Ollama. No data leaves the machine.
+
+### Install Ollama and pull a small model (one-time)
+
+```bash
+# Install Ollama from https://ollama.com/download (or `winget install Ollama.Ollama`).
+# Then pull a small, CPU-friendly model:
+ollama pull llama3.2:1b      # ~1.3 GB; the default model
+# Ollama serves on http://127.0.0.1:11434 by default.
+```
+
+### Analyze a cluster
+
+```bash
+# After clustering (Milestone 3), enrich a cluster by its label (e.g. 1):
+curl -X POST http://127.0.0.1:8000/api/v1/incidents/1/analyze
+```
+
+This returns (and persists) a structured report: `title`, `summary`, `severity`,
+`confidence`, `attack_chain_timeline`, and `remediation_steps`. If Ollama is not
+running, you get a clean `503` telling you to start Ollama / pull a model — the
+service never crashes.
+
+## Exporting a PDF report (Milestone 5)
+
+Once a cluster has been analyzed, export a polished PDF:
+
+```bash
+# Downloads incident_cluster_1.pdf (written under ./reports as well).
+curl -L http://127.0.0.1:8000/api/v1/export-report/1 -o incident.pdf
+```
+
+If the cluster hasn't been analyzed yet, the endpoint returns a helpful `404`
+asking you to run `/analyze` first.
+
+### End-to-end (offline)
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/ingest -d '{}' -H 'Content-Type: application/json'
+python -m security_analyzer.ml_pipeline.train
+curl -X POST http://127.0.0.1:8000/api/v1/cluster
+curl -X POST http://127.0.0.1:8000/api/v1/incidents/1/analyze      # needs Ollama
+curl -L  http://127.0.0.1:8000/api/v1/export-report/1 -o incident.pdf
+```
+
 ## Configuration
 
 Settings are read from environment variables (prefix `SA_`) or a `.env` file:
@@ -154,7 +235,10 @@ Settings are read from environment variables (prefix `SA_`) or a `.env` file:
 | ---------------- | ---------------- | --------------------------- | ------------------------------------ |
 | `database_path`  | `SA_DATABASE_PATH` | `./security_analyzer.duckdb` | DuckDB file location.                |
 | `log_dir`        | `SA_LOG_DIR`     | `./data`                    | Default directory to ingest.         |
+| `reports_dir`    | `SA_REPORTS_DIR` | `./reports`                 | Where generated PDF reports are saved. |
 | `device`         | `SA_DEVICE`      | `auto`                      | Compute device: `auto`, `cpu`, `gpu`. |
+| `ollama_model`   | `SA_OLLAMA_MODEL` | `llama3.2:1b`              | Ollama model tag for summarization.  |
+| `ollama_host`    | `SA_OLLAMA_HOST` | `http://127.0.0.1:11434`    | Ollama server URL.                   |
 
 ### CPU / GPU selection
 
@@ -176,8 +260,9 @@ src/security_analyzer/
   ingestion/         scanner, parsers, pipeline
   normalization/     parsed-record -> standardized schema
   ml_pipeline/       features + Isolation Forest training/ONNX inference (M2); HDBSCAN clustering (M3)
-  llm_integration/   Ollama integration (stub)
-  api/v1/routes/     ingest, logs, predict, incidents/cluster routers
+  llm_integration/   Ollama structured-output incident summarization (M4)
+  reporting/         PDF incident report rendering (M5)
+  api/v1/routes/     ingest, logs, predict, incidents/cluster/analyze, export-report routers
   utils/             logging + hardware detection
 data/                sample logs
 models/              trained ML artifacts (later)
@@ -196,5 +281,5 @@ poetry run pytest
 - **M1 (done)**: Ingestion & normalization.
 - **M2 (done)**: Feature engineering in DuckDB + Isolation Forest -> ONNX inference.
 - **M3 (done)**: HDBSCAN clustering of anomalies into attack patterns.
-- **M4**: Local LLM (Ollama) structured-output incident summaries.
-- **M5**: PDF reporting + simple UI + containerization.
+- **M4 (done)**: Local LLM (Ollama) structured-output incident summaries.
+- **M5 (done)**: PDF reporting of enriched incidents + Streamlit UI + containerization.

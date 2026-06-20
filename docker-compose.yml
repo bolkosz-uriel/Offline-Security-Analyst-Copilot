@@ -18,6 +18,11 @@ services:
       # CPU keeps the default image lean; set to "auto" or "gpu" if you build a
       # GPU-enabled image with the matching onnxruntime extra.
       SA_DEVICE: cpu
+      # Local LLM runtime (Milestone 4): talk to the bundled ollama service.
+      SA_OLLAMA_HOST: http://ollama:11434
+      SA_OLLAMA_MODEL: llama3.2:1b
+    depends_on:
+      - ollama
     volumes:
       # Drop your raw log files into ./data on the host to ingest them.
       - ./data:/app/data
@@ -46,18 +51,26 @@ services:
     restart: unless-stopped
 
   # ----------------------------------------------------------------------------
-  # OPTIONAL (Milestone 4): local LLM runtime via Ollama.
-  # Uncomment to enable. Then set SA_* / app config to point at it, e.g.
-  # http://ollama:11434. The first run will download models into the volume.
+  # Milestone 4: local LLM runtime via Ollama. The API talks to it at
+  # http://ollama:11434 (see SA_OLLAMA_HOST above). After the stack is up, pull a
+  # small model once so summarization works:
+  #   docker compose exec ollama ollama pull llama3.2:1b
+  # The first pull downloads the model into the ollama_data volume.
   # ----------------------------------------------------------------------------
-  # ollama:
-  #   image: ollama/ollama
-  #   ports:
-  #     - "11434:11434"
-  #   volumes:
-  #     - ollama_data:/root/.ollama
-  #   restart: unless-stopped
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
 
 volumes:
   sa_data:
-  # ollama_data:
+  ollama_data:

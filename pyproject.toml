@@ -27,6 +27,8 @@ onnxruntime-gpu = { version = "^1.19.0", optional = true }
 onnxruntime-directml = { version = "^1.19.0", optional = true }
 # Local LLM summarization (Milestone 4): structured outputs via Ollama.
 ollama = "^0.6.0"
+# PDF incident reporting (Milestone 5).
+reportlab = ">=4.0.0"
 
 [tool.poetry.extras]
 # CUDA GPUs (Linux/Windows): poetry install -E gpu

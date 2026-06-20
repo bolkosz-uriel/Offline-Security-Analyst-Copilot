@@ -7,8 +7,9 @@ attack-pattern clustering (HDBSCAN), local LLM summarization (Ollama), and PDF
 reporting.
 
 This repository currently implements **Milestone 1: Foundational Ingestion &
-Normalization** and **Milestone 2: Core Anomaly Detection** (Isolation Forest ->
-ONNX -> ONNX Runtime inference), plus the full modular scaffold and stubs for
+Normalization**, **Milestone 2: Core Anomaly Detection** (Isolation Forest ->
+ONNX -> ONNX Runtime inference), and **Milestone 3: Attack-Pattern Clustering**
+(HDBSCAN over anomalous windows), plus the full modular scaffold and stubs for
 later milestones.
 
 ## Features (Milestone 1)
@@ -29,6 +30,37 @@ later milestones.
 - ONNX Runtime inference wired to the resolved device, so it runs on GPU when
   available and falls back to CPU otherwise.
 - `POST /api/v1/predict-anomaly` endpoint returning a normalized anomaly score.
+
+## Features (Milestone 3)
+
+- Density-based clustering of anomalous `(hostname, hour)` windows into *attack
+  patterns* using **`sklearn.cluster.HDBSCAN`** (label `-1` = noise/outliers).
+- **Clustering library choice:** we use scikit-learn's built-in HDBSCAN rather
+  than the standalone [`hdbscan`](https://pypi.org/project/hdbscan/) PyPI
+  package. The standalone package needs a C/Cython build toolchain and has no
+  reliable Python 3.14 wheel, which would break the offline-first,
+  install-anywhere goal. scikit-learn's implementation is already a dependency,
+  so Milestone 3 adds **no new packages**.
+- End-to-end flow (`run_clustering`): build feature windows -> score with the
+  Isolation Forest -> persist flagged windows to `anomalies` -> cluster the
+  anomalous windows -> write groups to `clusters` with a generated description
+  and stamp each anomaly with its `cluster_id`. The run is idempotent.
+- Robust to tiny inputs: fewer samples than `min_cluster_size` returns all-noise
+  instead of crashing.
+- `POST /api/v1/cluster` triggers the flow; `GET /api/v1/incidents` returns the
+  anomalies grouped by cluster (label, description, count, member anomalies).
+
+### Usage (Milestone 3)
+
+```bash
+# 1. Ingest logs and train the anomaly model (Milestones 1-2).
+curl -X POST http://127.0.0.1:8000/api/v1/ingest -H 'Content-Type: application/json' -d '{}'
+python -m security_analyzer.ml_pipeline.train
+
+# 2. Run clustering, then read the incidents.
+curl -X POST http://127.0.0.1:8000/api/v1/cluster
+curl http://127.0.0.1:8000/api/v1/incidents
+```
 
 ## Requirements
 
@@ -143,9 +175,9 @@ src/security_analyzer/
   schemas/           API request/response models
   ingestion/         scanner, parsers, pipeline
   normalization/     parsed-record -> standardized schema
-  ml_pipeline/       features + Isolation Forest training/ONNX inference (M2); clustering (stub)
+  ml_pipeline/       features + Isolation Forest training/ONNX inference (M2); HDBSCAN clustering (M3)
   llm_integration/   Ollama integration (stub)
-  api/v1/routes/     ingest, logs, incidents routers
+  api/v1/routes/     ingest, logs, predict, incidents/cluster routers
   utils/             logging + hardware detection
 data/                sample logs
 models/              trained ML artifacts (later)
@@ -163,6 +195,6 @@ poetry run pytest
 
 - **M1 (done)**: Ingestion & normalization.
 - **M2 (done)**: Feature engineering in DuckDB + Isolation Forest -> ONNX inference.
-- **M3**: HDBSCAN clustering of anomalies.
+- **M3 (done)**: HDBSCAN clustering of anomalies into attack patterns.
 - **M4**: Local LLM (Ollama) structured-output incident summaries.
 - **M5**: PDF reporting + simple UI + containerization.

@@ -70,6 +70,9 @@ _SCHEMA_STATEMENTS = [
         llm_analysis_metadata JSON
     )
     """,
+    # Milestone 3: associate each anomaly with the cluster it belongs to.
+    # Idempotent + backward compatible so existing databases upgrade in place.
+    "ALTER TABLE anomalies ADD COLUMN IF NOT EXISTS cluster_id BIGINT",
 ]
 
 

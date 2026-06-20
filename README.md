@@ -57,6 +57,25 @@ Compose** stack (API + UI + Ollama).
 
 ---
 
+## Screenshots
+
+**Overview** — system health, the resolved compute device, and the analysis-model picker.
+
+![Overview](docs/screenshots/overview.png)
+
+**Incident analysis** — severity & confidence, MITRE ATT&CK techniques, and the deterministic indicators (IOCs) panel.
+
+![Incident analysis](docs/screenshots/incident_analysis.png)
+
+**Prioritized remediation** — notable evidence, the reconstructed attack path, and immediate / investigation / hardening steps.
+
+![Prioritized remediation](docs/screenshots/incident_remediation.png)
+
+A sample PDF report generated from the bundled sample data is included at
+[`docs/sample_incident_report.pdf`](docs/sample_incident_report.pdf).
+
+---
+
 ## How it works (architecture)
 
 ```

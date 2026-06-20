@@ -25,6 +25,8 @@ onnxruntime = "^1.19.0"
 # GPU runtimes are optional; install via the matching extra.
 onnxruntime-gpu = { version = "^1.19.0", optional = true }
 onnxruntime-directml = { version = "^1.19.0", optional = true }
+# Local LLM summarization (Milestone 4): structured outputs via Ollama.
+ollama = "^0.6.0"
 
 [tool.poetry.extras]
 # CUDA GPUs (Linux/Windows): poetry install -E gpu

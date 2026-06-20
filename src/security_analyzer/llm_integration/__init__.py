@@ -1,7 +1,42 @@
 """Local LLM integration via Ollama (Milestone 4).
 
-Placeholder package. Upcoming work:
-- Run a small model (Phi-3 / Llama 3.2 / Qwen2) locally through Ollama.
-- Use structured outputs constrained by a Pydantic ``IncidentReportSchema``.
-- Honor the resolved compute device (force CPU when configured).
+Runs a small model (e.g. Llama 3.2 1B / Phi-3 mini) locally through Ollama and
+uses *structured outputs* constrained by the Pydantic
+:class:`~security_analyzer.llm_integration.schemas.IncidentReportSchema` to turn a
+cluster of anomalies into a validated incident report. The resolved compute
+device is honored (CPU is forced when no GPU is present).
+
+Public surface:
+- :class:`IncidentReportSchema` - the LLM output contract.
+- :class:`OllamaClient` - the structured-output client.
+- :func:`analyze_incident` - the high-level enrichment + persistence flow.
 """
+
+from security_analyzer.llm_integration.client import (
+    DEFAULT_HOST,
+    DEFAULT_MODEL,
+    OllamaClient,
+    OllamaError,
+    OllamaResponseError,
+    OllamaUnavailableError,
+)
+from security_analyzer.llm_integration.enrichment import (
+    IncidentNotFoundError,
+    analyze_incident,
+    build_prompt,
+)
+from security_analyzer.llm_integration.schemas import IncidentReportSchema, Severity
+
+__all__ = [
+    "IncidentReportSchema",
+    "Severity",
+    "OllamaClient",
+    "OllamaError",
+    "OllamaUnavailableError",
+    "OllamaResponseError",
+    "DEFAULT_MODEL",
+    "DEFAULT_HOST",
+    "analyze_incident",
+    "build_prompt",
+    "IncidentNotFoundError",
+]

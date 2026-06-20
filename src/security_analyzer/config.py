@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # Compute preference. "auto" resolves to GPU when available, else CPU.
     device: DevicePreference = Field(default=DevicePreference.AUTO)
 
+    # Local LLM (Ollama) settings (Milestone 4). Defaults target a small SLM that
+    # runs comfortably on CPU; override via SA_OLLAMA_MODEL / SA_OLLAMA_HOST.
+    ollama_model: str = Field(default="llama3.2:1b")
+    ollama_host: str = Field(default="http://127.0.0.1:11434")
+
 
 def get_settings() -> Settings:
     """Return application settings (instantiated fresh; cheap and override-friendly)."""

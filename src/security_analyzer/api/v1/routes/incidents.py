@@ -1,17 +1,27 @@
-"""Incidents & clustering endpoints (Milestone 3).
+"""Incidents, clustering & LLM enrichment endpoints (Milestones 3-4).
 
 ``GET /incidents`` surfaces anomalous log windows grouped into attack patterns by
 HDBSCAN. ``POST /cluster`` (re)runs the end-to-end flow: build feature windows,
 score them with the Isolation Forest, persist anomalies, cluster them, and store
-the resulting groups. Milestone 5 will layer LLM enrichment on top of these.
+the resulting groups. ``POST /incidents/{cluster_label}/analyze`` (Milestone 4)
+enriches a cluster with a structured, LLM-generated incident report via Ollama.
 """
 
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
 
+from security_analyzer.llm_integration import (
+    IncidentNotFoundError,
+    OllamaResponseError,
+    OllamaUnavailableError,
+    analyze_incident,
+)
 from security_analyzer.ml_pipeline.clustering import fetch_incidents, run_clustering
 from security_analyzer.ml_pipeline.detector import ModelNotFoundError
+from security_analyzer.utils.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter(tags=["incidents"])
 
@@ -48,3 +58,41 @@ def trigger_clustering(min_cluster_size: int = 2) -> dict:
         ) from exc
 
     return result.as_dict()
+
+
+@router.post("/incidents/{cluster_label}/analyze")
+def analyze_cluster(cluster_label: int) -> dict:
+    """Enrich a cluster with a structured, LLM-generated incident report.
+
+    Gathers the cluster's log evidence, asks the local Ollama model for a
+    schema-constrained analysis, persists it to the ``incidents`` table, and
+    returns the stored report.
+
+    Error handling (never crashes):
+    - ``404`` if no cluster matches ``cluster_label`` (run clustering first).
+    - ``503`` if Ollama is unreachable, with guidance to start it / pull a model.
+    - ``502`` if the model returns a response that fails schema validation.
+    """
+
+    try:
+        return analyze_incident(cluster_label)
+    except IncidentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except OllamaUnavailableError as exc:
+        logger.warning("Ollama unavailable for cluster %s: %s", cluster_label, exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Local LLM (Ollama) is unavailable. Install and start Ollama, then "
+                "pull a small model, e.g. `ollama pull llama3.2:1b`. "
+                f"Underlying error: {exc}"
+            ),
+        ) from exc
+    except OllamaResponseError as exc:
+        logger.warning("Ollama bad response for cluster %s: %s", cluster_label, exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"LLM returned an invalid incident report: {exc}",
+        ) from exc

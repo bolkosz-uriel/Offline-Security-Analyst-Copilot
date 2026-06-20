@@ -127,11 +127,34 @@ def _make_settings(tmp_path: Path) -> Settings:
 VALID_REPORT_JSON = json.dumps(
     {
         "title": "SSH brute-force",
-        "summary": "Failed SSH logins burst from many IPs.",
+        "summary": "Failed SSH logins for root and accepted logins for alice "
+        "burst from many IPs.",
         "severity": "high",
         "confidence": 0.9,
-        "attack_chain_timeline": ["scan", "brute force"],
-        "remediation_steps": ["block IPs", "require keys"],
+        "mitre_attack": [
+            {
+                "technique_id": "T1110",
+                "technique_name": "Brute Force",
+                "tactic": "Credential Access",
+            }
+        ],
+        "attack_chain": [
+            {
+                "order": 1,
+                "actor": "203.0.113.1",
+                "action": "Repeated failed SSH logins",
+                "target": "atk00",
+                "technique_id": "T1110",
+            }
+        ],
+        "remediation": {
+            "immediate_containment": ["block IPs"],
+            "investigation": ["review auth logs"],
+            "hardening": ["require keys"],
+        },
+        "affected_assets": ["atk00"],
+        "false_positive_likelihood": "low",
+        "false_positive_rationale": "Clear brute-force pattern.",
     }
 )
 
@@ -168,8 +191,20 @@ def test_fetch_enriched_incident_after_analyze(tmp_path, monkeypatch):
     settings = _make_settings(tmp_path)
     label = _prepare_and_analyze(settings, monkeypatch)
     incident = fetch_enriched_incident(settings, label)
-    assert incident["summary"] == "Failed SSH logins burst from many IPs."
-    assert incident["attack_chain_timeline"] == ["scan", "brute force"]
+    assert incident["summary"] == (
+        "Failed SSH logins for root and accepted logins for alice burst from many IPs."
+    )
+    # attack_chain_timeline is now DERIVED from the structured attack_chain.
+    assert incident["attack_chain_timeline"], "expected a derived timeline"
+    assert incident["attack_chain"], "expected the structured attack chain"
+    assert any(
+        t["technique_id"] == "T1110" for t in incident["mitre_attack"]
+    )
+    assert incident["remediation"]["immediate_containment"] == ["block IPs"]
+    assert incident["attack_type"] in {
+        "brute_force", "credential_stuffing", "port_scan", "privilege_escalation",
+        "c2_beacon", "web_app_attack", "data_exfiltration", "unknown",
+    }
     assert incident["members"], "expected member anomalies"
 
 

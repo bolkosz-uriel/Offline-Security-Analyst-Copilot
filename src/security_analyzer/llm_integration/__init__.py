@@ -19,16 +19,36 @@ from security_analyzer.llm_integration.client import (
     OllamaError,
     OllamaResponseError,
     OllamaUnavailableError,
+    list_models,
 )
 from security_analyzer.llm_integration.enrichment import (
     IncidentNotFoundError,
     analyze_incident,
     build_prompt,
+    fetch_persisted_analyses,
 )
-from security_analyzer.llm_integration.schemas import IncidentReportSchema, Severity
+from security_analyzer.llm_integration.indicators import (
+    ATTACK_TYPES,
+    classify_attack_type,
+    extract_indicators,
+    mitre_baseline,
+    remediation_seeds,
+)
+from security_analyzer.llm_integration.schemas import (
+    AttackChainStep,
+    FalsePositiveLikelihood,
+    IncidentReportSchema,
+    MitreTechnique,
+    Remediation,
+    Severity,
+)
 
 __all__ = [
     "IncidentReportSchema",
+    "MitreTechnique",
+    "AttackChainStep",
+    "Remediation",
+    "FalsePositiveLikelihood",
     "Severity",
     "OllamaClient",
     "OllamaError",
@@ -36,7 +56,14 @@ __all__ = [
     "OllamaResponseError",
     "DEFAULT_MODEL",
     "DEFAULT_HOST",
+    "list_models",
     "analyze_incident",
     "build_prompt",
+    "fetch_persisted_analyses",
+    "extract_indicators",
+    "classify_attack_type",
+    "mitre_baseline",
+    "remediation_seeds",
+    "ATTACK_TYPES",
     "IncidentNotFoundError",
 ]

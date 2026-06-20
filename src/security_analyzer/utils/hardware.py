@@ -17,7 +17,13 @@ from dataclasses import dataclass, field
 from security_analyzer.config import DevicePreference, Settings, get_settings
 
 # ONNX execution providers, in priority order, that count as "GPU".
-_GPU_PROVIDERS = ("CUDAExecutionProvider", "DmlExecutionProvider", "ROCMExecutionProvider")
+_GPU_PROVIDERS = (
+    "TensorrtExecutionProvider",
+    "CUDAExecutionProvider",
+    "DmlExecutionProvider",
+    "ROCMExecutionProvider",
+    "MIGraphXExecutionProvider",
+)
 _CPU_PROVIDER = "CPUExecutionProvider"
 
 

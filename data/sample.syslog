@@ -1,5 +1,100 @@
-Jun 18 08:12:01 web01 systemd[1]: Started Daily apt download activities.
-Jun 18 08:12:03 web01 kernel: [12345.678] EXT4-fs (sda1): mounted filesystem with ordered data mode
-Jun 18 08:13:45 web01 cron[2451]: (root) CMD (/usr/bin/backup.sh)
-Jun 18 08:15:10 db02 postgres[3310]: LOG: database system is ready to accept connections
-Jun 18 08:16:22 web01 nginx[1820]: 192.168.1.55 - GET /index.html 200
+Jun 18 06:12:01 web01 systemd[1]: Started Daily apt download activities.
+Jun 18 06:12:03 web01 kernel: [12345.678] EXT4-fs (sda1): mounted filesystem with ordered data mode
+Jun 18 06:13:45 web01 cron[2451]: (root) CMD (/usr/bin/backup.sh)
+Jun 18 06:15:10 db02 postgres[3310]: LOG: database system is ready to accept connections
+Jun 18 06:16:22 web01 nginx[1820]: 192.168.1.55 - GET /index.html 200
+Jun 18 06:31:09 web02 nginx[1900]: 10.0.0.21 - GET /api/health 200
+Jun 18 07:02:18 web01 nginx[1820]: 192.168.1.60 - GET /static/app.css 200
+Jun 18 07:20:44 db02 postgres[3310]: LOG: checkpoint starting: time
+Jun 18 07:45:33 web01 systemd[1]: Started Session 12 of user alice.
+Jun 18 08:05:12 web02 nginx[1900]: 192.168.1.70 - GET /dashboard 200
+Jun 18 08:22:50 web01 nginx[1820]: 192.168.1.55 - POST /api/login 200
+Jun 18 08:41:33 db02 postgres[3310]: LOG: automatic vacuum of table "public.orders"
+Jun 18 09:03:11 web01 nginx[1820]: 192.168.1.80 - GET /products 200
+Jun 18 09:25:48 web02 nginx[1900]: 10.0.0.21 - GET /api/orders 200
+Jun 18 09:48:02 web01 cron[2460]: (root) CMD (/usr/bin/logrotate)
+Jun 18 10:11:37 db02 postgres[3310]: LOG: checkpoint complete
+Jun 18 10:33:19 web02 nginx[1900]: 192.168.1.90 - GET /api/profile 200
+Jun 18 10:58:44 web01 nginx[1820]: 192.168.1.55 - GET /index.html 200
+Jun 18 11:14:05 web01 systemd[1]: Reloaded nginx.service.
+Jun 18 11:39:52 db02 postgres[3310]: LOG: automatic analyze of table "public.users"
+Jun 18 12:07:23 web02 nginx[1900]: 10.0.0.21 - GET /api/health 200
+Jun 18 12:31:40 web01 nginx[1820]: 192.168.1.60 - GET /static/logo.png 200
+Jun 18 13:05:18 db02 postgres[3310]: LOG: checkpoint starting: time
+Jun 18 13:28:55 web01 nginx[1820]: 192.168.1.55 - POST /api/cart 200
+Jun 18 13:52:11 web02 nginx[1900]: 192.168.1.70 - GET /dashboard 200
+Jun 18 14:19:37 web01 cron[2470]: (root) CMD (/usr/bin/certbot renew)
+Jun 18 14:44:09 db02 postgres[3310]: LOG: checkpoint complete
+Jun 18 15:13:26 web02 nginx[1900]: 10.0.0.21 - GET /api/orders 200
+Jun 18 15:38:50 web01 nginx[1820]: 192.168.1.80 - GET /products 200
+Jun 18 16:02:14 web01 systemd[1]: Started Session 30 of user dave.
+Jun 18 16:29:41 db02 postgres[3310]: LOG: automatic vacuum of table "public.sessions"
+Jun 18 16:55:08 web02 nginx[1900]: 192.168.1.90 - GET /api/profile 200
+Jun 18 17:21:33 web01 nginx[1820]: 192.168.1.55 - GET /index.html 200
+Jun 18 18:04:50 web02 nginx[1900]: 10.0.0.21 - GET /api/health 200
+Jun 18 18:42:17 db02 postgres[3310]: LOG: checkpoint complete
+Jun 18 01:05:01 gw01 kernel: [88001.001] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44001 DPT=21
+Jun 18 01:05:02 gw01 kernel: [88001.052] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44005 DPT=22
+Jun 18 01:05:03 gw01 kernel: [88002.013] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44009 DPT=23
+Jun 18 01:05:04 gw01 kernel: [88002.514] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44013 DPT=25
+Jun 18 01:05:05 gw01 kernel: [88003.105] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44017 DPT=53
+Jun 18 01:05:06 gw01 kernel: [88003.616] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44021 DPT=80
+Jun 18 01:05:07 gw01 kernel: [88004.127] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44025 DPT=110
+Jun 18 01:05:08 gw01 kernel: [88004.638] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44029 DPT=143
+Jun 18 01:05:09 gw01 kernel: [88005.149] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44033 DPT=443
+Jun 18 01:05:10 gw01 kernel: [88005.660] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44037 DPT=445
+Jun 18 01:05:11 gw01 kernel: [88006.171] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44041 DPT=993
+Jun 18 01:05:12 gw01 kernel: [88006.682] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44045 DPT=995
+Jun 18 01:05:13 gw01 kernel: [88007.193] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44049 DPT=1433
+Jun 18 01:05:14 gw01 kernel: [88007.704] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44053 DPT=1521
+Jun 18 01:05:15 gw01 kernel: [88008.215] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44057 DPT=3306
+Jun 18 01:05:16 gw01 kernel: [88008.726] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44061 DPT=3389
+Jun 18 01:05:17 gw01 kernel: [88009.237] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44065 DPT=5432
+Jun 18 01:05:18 gw01 kernel: [88009.748] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44069 DPT=5900
+Jun 18 01:05:19 gw01 kernel: [88010.259] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44073 DPT=6379
+Jun 18 01:05:20 gw01 kernel: [88010.770] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44077 DPT=8080
+Jun 18 01:05:21 gw01 kernel: [88011.281] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44081 DPT=8443
+Jun 18 01:05:22 gw01 kernel: [88011.792] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44085 DPT=9200
+Jun 18 01:05:23 gw01 kernel: [88012.303] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44089 DPT=27017
+Jun 18 01:05:24 gw01 kernel: [88012.814] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44093 DPT=11211
+Jun 18 01:05:25 gw01 kernel: [88013.325] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44097 DPT=2049
+Jun 18 01:05:26 gw01 kernel: [88013.836] UFW BLOCK IN=eth0 OUT= SRC=198.51.100.77 DST=10.0.0.5 PROTO=TCP SPT=44101 DPT=5984
+Jun 18 03:00:05 gw01 kernel: [89000.005] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51001 DPT=8443
+Jun 18 03:01:05 gw01 kernel: [89060.006] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51002 DPT=8443
+Jun 18 03:02:05 gw01 kernel: [89120.007] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51003 DPT=8443
+Jun 18 03:03:05 gw01 kernel: [89180.008] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51004 DPT=8443
+Jun 18 03:04:05 gw01 kernel: [89240.009] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51005 DPT=8443
+Jun 18 03:05:05 gw01 kernel: [89300.010] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51006 DPT=8443
+Jun 18 03:06:05 gw01 kernel: [89360.011] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51007 DPT=8443
+Jun 18 03:07:05 gw01 kernel: [89420.012] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51008 DPT=8443
+Jun 18 03:08:05 gw01 kernel: [89480.013] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51009 DPT=8443
+Jun 18 03:09:05 gw01 kernel: [89540.014] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51010 DPT=8443
+Jun 18 03:10:05 gw01 kernel: [89600.015] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51011 DPT=8443
+Jun 18 03:11:05 gw01 kernel: [89660.016] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51012 DPT=8443
+Jun 18 03:12:05 gw01 kernel: [89720.017] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51013 DPT=8443
+Jun 18 03:13:05 gw01 kernel: [89780.018] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51014 DPT=8443
+Jun 18 03:14:05 gw01 kernel: [89840.019] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51015 DPT=8443
+Jun 18 03:15:05 gw01 kernel: [89900.020] OUTBOUND CONN SRC=10.0.0.30 DST=203.0.113.66 PROTO=TCP SPT=51016 DPT=8443
+Jun 18 02:30:01 web01 nginx[1820]: 198.51.100.77 - GET /admin 403
+Jun 18 02:30:04 web01 nginx[1820]: 198.51.100.77 - GET /.env 404
+Jun 18 02:30:07 web01 nginx[1820]: 198.51.100.77 - GET /wp-login.php 404
+Jun 18 02:30:10 web01 nginx[1820]: 198.51.100.77 - GET /phpmyadmin 404
+Jun 18 02:30:13 web01 nginx[1820]: 198.51.100.77 - GET /../../etc/passwd 400
+Jun 18 02:30:16 web01 nginx[1820]: 198.51.100.77 - POST /api/login 401
+Jun 18 02:30:19 web01 nginx[1820]: 198.51.100.77 - GET /config.php.bak 404
+Jun 18 02:30:22 web01 nginx[1820]: 198.51.100.77 - GET /server-status 403
+Jun 18 02:30:25 web01 nginx[1820]: 198.51.100.77 - GET /api/users?id=1%20OR%201=1 500
+Jun 18 02:30:28 web01 nginx[1820]: 198.51.100.77 - GET /backup.sql 404
+Jun 18 02:30:31 web01 nginx[1820]: 198.51.100.77 - GET /.git/config 404
+Jun 18 02:30:34 web01 nginx[1820]: 198.51.100.77 - POST /api/login 401
+Jun 18 19:15:22 web01 nginx[1820]: 192.168.1.55 - GET /index.html 200
+Jun 18 19:48:39 db02 postgres[3310]: LOG: checkpoint starting: time
+Jun 18 20:11:05 web02 nginx[1900]: 10.0.0.21 - GET /api/health 200
+Jun 18 20:44:51 web01 cron[2480]: (root) CMD (/usr/bin/backup.sh)
+Jun 18 21:09:18 db02 postgres[3310]: LOG: checkpoint complete
+Jun 18 21:37:44 web02 nginx[1900]: 192.168.1.70 - GET /dashboard 200
+Jun 18 22:03:30 web01 systemd[1]: Started Daily apt download activities.
+Jun 18 22:31:57 db02 postgres[3310]: LOG: automatic vacuum of table "public.orders"
+Jun 18 23:05:13 web02 nginx[1900]: 10.0.0.21 - GET /api/orders 200
+Jun 18 23:38:49 web01 nginx[1820]: 192.168.1.55 - GET /index.html 200
+Jun 18 23:59:02 db02 postgres[3310]: LOG: database system is ready to accept connections

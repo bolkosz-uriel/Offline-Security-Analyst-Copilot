@@ -16,8 +16,10 @@ from security_analyzer.llm_integration import (
     OllamaResponseError,
     OllamaUnavailableError,
     analyze_incident,
+    fetch_persisted_analyses,
 )
 from security_analyzer.ml_pipeline.clustering import fetch_incidents, run_clustering
+from security_analyzer.schemas.api import AnalyzeIncidentRequest
 from security_analyzer.ml_pipeline.detector import ModelNotFoundError
 from security_analyzer.utils.logging_config import get_logger
 
@@ -32,10 +34,17 @@ def list_incidents() -> list[dict]:
 
     Each incident reports its ``cluster_label`` (``-1`` == noise/outliers), a
     generated ``description``, the member ``count``, and the member anomalies
-    (with host/timestamp context).
+    (with host/timestamp context). Any previously persisted hybrid analysis is
+    re-attached under ``analysis`` so a UI reload keeps full context.
     """
 
-    return fetch_incidents()
+    incidents = fetch_incidents()
+    analyses = fetch_persisted_analyses()
+    for incident in incidents:
+        persisted = analyses.get(int(incident["cluster_label"]))
+        if persisted:
+            incident["analysis"] = persisted
+    return incidents
 
 
 @router.post("/cluster")
@@ -61,7 +70,9 @@ def trigger_clustering(min_cluster_size: int = 2) -> dict:
 
 
 @router.post("/incidents/{cluster_label}/analyze")
-def analyze_cluster(cluster_label: int) -> dict:
+def analyze_cluster(
+    cluster_label: int, request: AnalyzeIncidentRequest | None = None
+) -> dict:
     """Enrich a cluster with a structured, LLM-generated incident report.
 
     Gathers the cluster's log evidence, asks the local Ollama model for a
@@ -74,8 +85,9 @@ def analyze_cluster(cluster_label: int) -> dict:
     - ``502`` if the model returns a response that fails schema validation.
     """
 
+    model = request.model if request else None
     try:
-        return analyze_incident(cluster_label)
+        return analyze_incident(cluster_label, model=model)
     except IncidentNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)

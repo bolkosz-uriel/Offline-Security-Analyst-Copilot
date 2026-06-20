@@ -73,6 +73,18 @@ _SCHEMA_STATEMENTS = [
     # Milestone 3: associate each anomaly with the cluster it belongs to.
     # Idempotent + backward compatible so existing databases upgrade in place.
     "ALTER TABLE anomalies ADD COLUMN IF NOT EXISTS cluster_id BIGINT",
+    # Hybrid analysis: store the structured/prioritized incident fields additively
+    # so pre-existing rows/databases upgrade in place without a migration.
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS title VARCHAR",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS severity VARCHAR",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS confidence DOUBLE",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS attack_type VARCHAR",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS indicators JSON",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS mitre_attack JSON",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS attack_chain JSON",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS remediation JSON",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS affected_assets JSON",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS false_positive JSON",
 ]
 
 

@@ -91,11 +91,15 @@ class OllamaClient:
         return ollama.Client(host=self.host)
 
     def _options(self) -> dict[str, Any]:
+        # Low temperature for determinism/grounding: we want the model to stick
+        # to the supplied facts, not get creative. ``num_ctx`` keeps a modest
+        # context so small models stay fast on CPU.
+        options: dict[str, Any] = {"temperature": 0.15, "num_ctx": 4096}
         # Force CPU when the resolved device is not GPU so the offline,
         # CPU-must-work constraint holds even on mixed hardware.
         if not self.use_gpu:
-            return {"num_gpu": 0}
-        return {}
+            options["num_gpu"] = 0
+        return options
 
     def summarize_incident(self, prompt: str) -> IncidentReportSchema:
         """Run the model on ``prompt`` and return a validated incident report.
@@ -137,6 +141,47 @@ class OllamaClient:
             raise OllamaResponseError(
                 f"LLM response did not match IncidentReportSchema: {exc}"
             ) from exc
+
+
+def list_models(host: str = DEFAULT_HOST) -> list[str]:
+    """Return the tags of locally available Ollama models, sorted.
+
+    Raises :class:`OllamaUnavailableError` when the server/package is unreachable,
+    mirroring :meth:`OllamaClient.summarize_incident`'s failure mode.
+    """
+
+    try:
+        import ollama
+    except ImportError as exc:  # pragma: no cover - defensive
+        raise OllamaUnavailableError(
+            "The 'ollama' python package is not installed. "
+            "Install it with `pip install ollama`."
+        ) from exc
+
+    try:
+        response = ollama.Client(host=host).list()
+    except Exception as exc:
+        raise OllamaUnavailableError(
+            f"Could not reach Ollama at {host} to list models: {exc}"
+        ) from exc
+
+    return sorted(_extract_model_names(response))
+
+
+def _extract_model_names(response: Any) -> list[str]:
+    """Pull model tags out of an ollama ``list()`` response (object or dict)."""
+
+    models = getattr(response, "models", None)
+    if models is None and isinstance(response, dict):
+        models = response.get("models", [])
+    names: list[str] = []
+    for entry in models or []:
+        name = getattr(entry, "model", None) or getattr(entry, "name", None)
+        if name is None and isinstance(entry, dict):
+            name = entry.get("model") or entry.get("name")
+        if name:
+            names.append(str(name))
+    return names
 
 
 def _extract_content(response: Any) -> str:

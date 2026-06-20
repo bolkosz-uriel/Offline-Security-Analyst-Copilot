@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from security_analyzer.config import Settings
 from security_analyzer.database import get_connection
 from security_analyzer.ingestion.pipeline import ingest_directory
+from security_analyzer.database import get_connection
 from security_analyzer.llm_integration import (
     IncidentReportSchema,
     OllamaClient,
@@ -27,6 +28,8 @@ from security_analyzer.llm_integration import (
     OllamaUnavailableError,
     Severity,
     analyze_incident,
+    classify_attack_type,
+    extract_indicators,
 )
 from security_analyzer.ml_pipeline.detector import IsolationForestDetector
 from security_analyzer.ml_pipeline.clustering import fetch_incidents, run_clustering
@@ -38,17 +41,47 @@ from security_analyzer.ml_pipeline.train import train
 # --------------------------------------------------------------------------- #
 VALID_REPORT = {
     "title": "SSH brute-force against atk hosts",
-    "summary": "Multiple hosts saw a burst of failed SSH logins from many IPs.",
+    "summary": "Burst of failed SSH logins for root and accepted logins for "
+    "alice from many IPs.",
     "severity": "high",
     "confidence": 0.9,
-    "attack_chain_timeline": [
-        "Attacker enumerates SSH service",
-        "Repeated failed password attempts for root from many IPs",
+    "mitre_attack": [
+        {
+            "technique_id": "T1110",
+            "technique_name": "Brute Force",
+            "tactic": "Credential Access",
+        }
     ],
-    "remediation_steps": [
-        "Block the offending source IP ranges at the firewall",
-        "Enforce key-based SSH authentication and disable password auth",
+    "attack_chain": [
+        {
+            "order": 1,
+            "timestamp": "2026-06-18T10:10:00",
+            "actor": "203.0.113.1",
+            "action": "Repeated failed password attempts for root",
+            "target": "atk00",
+            "technique_id": "T1110",
+        },
+        {
+            "order": 2,
+            "timestamp": "2026-06-18T10:13:00",
+            "actor": "203.0.113.1",
+            "action": "Continued brute-force across hosts",
+            "target": "atk01",
+            "technique_id": "T1110",
+        },
     ],
+    "remediation": {
+        "immediate_containment": [
+            "Block the offending source IP ranges at the firewall"
+        ],
+        "investigation": ["Review auth logs for any successful logins from those IPs"],
+        "hardening": [
+            "Enforce key-based SSH authentication and disable password auth"
+        ],
+    },
+    "affected_assets": ["atk00", "atk01"],
+    "false_positive_likelihood": "low",
+    "false_positive_rationale": "Volume and pattern are clearly malicious.",
 }
 
 
@@ -80,39 +113,63 @@ def test_schema_accepts_valid_payload():
     report = IncidentReportSchema.model_validate(VALID_REPORT)
     assert report.severity is Severity.HIGH
     assert report.confidence == 0.9
-    assert len(report.attack_chain_timeline) == 2
+    assert len(report.mitre_attack) == 1
+    assert report.mitre_attack[0].technique_id == "T1110"
+    assert len(report.attack_chain) == 2
+    assert report.attack_chain[0].action.startswith("Repeated failed")
+    assert report.remediation.immediate_containment
     # The JSON schema is what we hand Ollama as the `format` constraint.
     schema = IncidentReportSchema.model_json_schema()
     assert schema["type"] == "object"
     assert "summary" in schema["properties"]
+    assert "mitre_attack" in schema["properties"]
 
 
 def test_schema_rejects_invalid_payload():
-    # Missing the required `title` (and a non-list timeline) is a structural
-    # error we do NOT silently paper over.
+    # Missing the required `title` is a structural error we do NOT paper over.
     with pytest.raises(ValidationError):
-        IncidentReportSchema.model_validate(
-            {"summary": "missing title", "attack_chain_timeline": "not-a-list"}
-        )
+        IncidentReportSchema.model_validate({"summary": "missing title"})
     with pytest.raises(ValidationError):
         IncidentReportSchema.model_validate({})
+    # A non-list attack_chain is a structural type error and must still raise.
+    with pytest.raises(ValidationError):
+        IncidentReportSchema.model_validate(
+            {"title": "t", "summary": "s", "attack_chain": "not-a-list"}
+        )
 
 
 def test_schema_coerces_lenient_fields():
     # Small models often return a percentage confidence and capitalized severity;
     # we normalize rather than fail the whole report on cosmetics.
     report = IncidentReportSchema.model_validate(
-        {"title": "t", "summary": "s", "severity": "High", "confidence": 95}
+        {
+            "title": "t",
+            "summary": "s",
+            "severity": "High",
+            "confidence": 95,
+            "false_positive_likelihood": "LOW",
+        }
     )
     assert report.severity is Severity.HIGH
     assert report.confidence == pytest.approx(0.95)
 
-    # Unknown severity word -> MEDIUM fallback; absurd confidence -> clamped.
+    # Unknown severity word -> MEDIUM fallback; absurd confidence -> clamped;
+    # malformed mitre entries dropped rather than failing the whole report.
     report2 = IncidentReportSchema.model_validate(
-        {"title": "t", "summary": "s", "severity": "spicy", "confidence": 9000}
+        {
+            "title": "t",
+            "summary": "s",
+            "severity": "spicy",
+            "confidence": 9000,
+            "false_positive_likelihood": "maybe",
+            "mitre_attack": [None, "junk", {"technique_id": "T1078"}],
+        }
     )
     assert report2.severity is Severity.MEDIUM
     assert report2.confidence == 1.0
+    assert report2.false_positive_likelihood.value == "low"
+    assert len(report2.mitre_attack) == 1
+    assert report2.mitre_attack[0].technique_id == "T1078"
 
 
 # --------------------------------------------------------------------------- #
@@ -215,7 +272,23 @@ def test_analyze_incident_persists_enriched_report(tmp_path, monkeypatch):
     assert result["cluster_label"] == label
     assert result["summary"] == VALID_REPORT["summary"]
     assert result["severity"] == "high"
-    assert result["remediation_steps"] == VALID_REPORT["remediation_steps"]
+
+    # Combined contract: deterministic indicators + attack_type + LLM report.
+    assert result["attack_type"] in {
+        "brute_force", "credential_stuffing", "port_scan", "privilege_escalation",
+        "c2_beacon", "web_app_attack", "data_exfiltration", "unknown",
+    }
+    assert "counts" in result["indicators"]
+    report = result["report"]
+    assert any(t["technique_id"] == "T1110" for t in report["mitre_attack"])
+    assert report["attack_chain"], "expected a non-empty attack chain"
+    # The LLM-provided remediation buckets survive into the structured report.
+    assert (
+        "Block the offending source IP ranges at the firewall"
+        in report["remediation"]["immediate_containment"]
+    )
+    # Flattened back-compat remediation_steps bundles all three buckets.
+    assert result["remediation_steps"]
 
     # Persisted into the incidents table with JSON columns intact.
     conn = get_connection(settings)
@@ -223,7 +296,7 @@ def test_analyze_incident_persists_enriched_report(tmp_path, monkeypatch):
         row = conn.execute(
             """
             SELECT summary, attack_chain_timeline, remediation_steps,
-                   llm_analysis_metadata
+                   llm_analysis_metadata, attack_type, indicators, mitre_attack
             FROM incidents WHERE cluster_id = ?
             """,
             [result["cluster_id"]],
@@ -233,10 +306,13 @@ def test_analyze_incident_persists_enriched_report(tmp_path, monkeypatch):
 
     assert row is not None
     assert row[0] == VALID_REPORT["summary"]
-    assert json.loads(row[1]) == VALID_REPORT["attack_chain_timeline"]
-    assert json.loads(row[2]) == VALID_REPORT["remediation_steps"]
+    assert json.loads(row[1]), "derived attack_chain_timeline persisted"
+    assert json.loads(row[2]), "flattened remediation_steps persisted"
     meta = json.loads(row[3])
     assert meta["model"] and "prompt" in meta and meta["severity"] == "high"
+    assert meta["attack_type"] == row[4]
+    assert "counts" in json.loads(row[5])
+    assert any(t["technique_id"] == "T1110" for t in json.loads(row[6]))
 
 
 def test_analyze_incident_is_idempotent(tmp_path, monkeypatch):
@@ -265,6 +341,93 @@ def test_analyze_incident_invalid_label_raises(tmp_path, monkeypatch):
     _patch_backend(monkeypatch, json.dumps(VALID_REPORT))
     with pytest.raises(IncidentNotFoundError):
         analyze_incident(99999, settings=settings)
+
+
+# --------------------------------------------------------------------------- #
+# Deterministic layer: classify_attack_type + extract_indicators
+# --------------------------------------------------------------------------- #
+def _indicators(counts=None, signals=None):
+    base = {
+        "counts": {
+            "total_events": 0, "failed_auth": 0, "success_auth": 0,
+            "distinct_source_ips": 0, "error_count": 0, "warning_count": 0,
+        },
+        "signals": {
+            "privilege_escalation": False, "web_app_attack": False,
+            "data_exfiltration": False, "success_after_failure": False,
+            "distinct_ports": 0, "max_ports_per_ip": 0,
+        },
+    }
+    if counts:
+        base["counts"].update(counts)
+    if signals:
+        base["signals"].update(signals)
+    return base
+
+
+def test_classify_attack_type_heuristics():
+    # Many failures from a single IP -> brute force.
+    assert (
+        classify_attack_type(
+            _indicators(counts={"failed_auth": 40, "distinct_source_ips": 1})
+        )
+        == "brute_force"
+    )
+    # Many failures spread across many IPs -> credential stuffing.
+    assert (
+        classify_attack_type(
+            _indicators(counts={"failed_auth": 40, "distinct_source_ips": 8})
+        )
+        == "credential_stuffing"
+    )
+    # Many distinct ports, no auth failures -> port scan.
+    assert (
+        classify_attack_type(_indicators(signals={"distinct_ports": 30}))
+        == "port_scan"
+    )
+    # Privilege-escalation marker wins over everything.
+    assert (
+        classify_attack_type(
+            _indicators(
+                counts={"failed_auth": 40, "distinct_source_ips": 1},
+                signals={"privilege_escalation": True},
+            )
+        )
+        == "privilege_escalation"
+    )
+    # Web markers -> web app attack; nothing notable -> unknown.
+    assert (
+        classify_attack_type(_indicators(signals={"web_app_attack": True}))
+        == "web_app_attack"
+    )
+    assert classify_attack_type(_indicators()) == "unknown"
+
+
+def test_extract_indicators_from_cluster(tmp_path):
+    settings = _make_settings(tmp_path)
+    incidents = _prepare_clusters(settings)
+    assert incidents
+
+    conn = get_connection(settings)
+    try:
+        bundles = [extract_indicators(conn, inc) for inc in incidents]
+    finally:
+        conn.close()
+
+    # Structure is always well-formed.
+    for ind in bundles:
+        assert set(ind["counts"]) >= {
+            "total_events", "failed_auth", "success_auth",
+            "distinct_source_ips", "error_count", "warning_count",
+        }
+        assert isinstance(ind["source_ips"], list)
+        assert isinstance(ind["hosts"], list)
+
+    # The attack corpus is auth-heavy, so at least one cluster surfaces events,
+    # source IPs, and failed-auth counts derived from structured fields.
+    assert any(ind["counts"]["total_events"] > 0 for ind in bundles)
+    assert any(ind["source_ips"] for ind in bundles)
+    assert any(ind["counts"]["failed_auth"] > 0 for ind in bundles)
 
 
 # --------------------------------------------------------------------------- #

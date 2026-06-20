@@ -84,7 +84,10 @@ def fetch_enriched_incident(
             SELECT
                 i.id, i.cluster_id, i.summary, i.attack_chain_timeline,
                 i.remediation_steps, i.llm_analysis_metadata,
-                c.cluster_label, c.description
+                c.cluster_label, c.description,
+                i.title, i.severity, i.confidence, i.attack_type, i.indicators,
+                i.mitre_attack, i.attack_chain, i.remediation, i.affected_assets,
+                i.false_positive
             FROM incidents i
             JOIN clusters c ON c.id = i.cluster_id
             WHERE c.cluster_label = ?
@@ -107,6 +110,16 @@ def fetch_enriched_incident(
             metadata_json,
             label,
             description,
+            title_col,
+            severity_col,
+            confidence_col,
+            attack_type_col,
+            indicators_json,
+            mitre_json,
+            attack_chain_json,
+            remediation_obj_json,
+            affected_assets_json,
+            false_positive_json,
         ) = row
 
         members = conn.execute(
@@ -133,6 +146,7 @@ def fetch_enriched_incident(
         ]
 
         metadata = _loads(metadata_json) or {}
+        false_positive = _loads(false_positive_json) or {}
         return {
             "incident_id": int(incident_id),
             "cluster_id": int(cluster_id),
@@ -141,10 +155,21 @@ def fetch_enriched_incident(
             "summary": summary or "",
             "attack_chain_timeline": _loads(timeline_json) or [],
             "remediation_steps": _loads(remediation_json) or [],
-            "title": metadata.get("title")
+            "title": title_col
+            or metadata.get("title")
             or f"Incident for cluster {label}",
-            "severity": metadata.get("severity", "medium"),
-            "confidence": metadata.get("confidence"),
+            "severity": severity_col or metadata.get("severity", "medium"),
+            "confidence": confidence_col
+            if confidence_col is not None
+            else metadata.get("confidence"),
+            "attack_type": attack_type_col or metadata.get("attack_type") or "unknown",
+            "indicators": _loads(indicators_json) or {},
+            "mitre_attack": _loads(mitre_json) or [],
+            "attack_chain": _loads(attack_chain_json) or [],
+            "remediation": _loads(remediation_obj_json) or {},
+            "affected_assets": _loads(affected_assets_json) or [],
+            "false_positive_likelihood": false_positive.get("likelihood"),
+            "false_positive_rationale": false_positive.get("rationale"),
             "metadata": metadata,
             "members": member_list,
         }
@@ -313,10 +338,137 @@ def render_incident_report(
             )
         )
 
-    # --- Attack chain timeline -------------------------------------------
-    story.append(Paragraph("Attack Chain Timeline", styles["h2"]))
+    # --- Classification & MITRE ATT&CK -----------------------------------
+    attack_type = str(incident.get("attack_type") or "unknown")
+    story.append(Paragraph("Classification &amp; MITRE ATT&amp;CK", styles["h2"]))
+    story.append(
+        Paragraph(
+            f"<b>Attack type:</b> {_esc(attack_type.replace('_', ' ').title())}",
+            styles["body"],
+        )
+    )
+    techniques = incident.get("mitre_attack") or []
+    if techniques:
+        story.append(
+            ListFlowable(
+                [
+                    ListItem(
+                        Paragraph(
+                            f"<b>{_esc(t.get('technique_id', ''))}</b> "
+                            f"{_esc(t.get('technique_name', ''))} "
+                            f"<i>({_esc(t.get('tactic', ''))})</i>",
+                            styles["item"],
+                        )
+                    )
+                    for t in techniques
+                    if isinstance(t, dict)
+                ],
+                bulletType="bullet",
+                leftIndent=18,
+            )
+        )
+    else:
+        story.append(Paragraph("No techniques mapped.", styles["body"]))
+
+    # --- Indicators / IOCs -----------------------------------------------
+    indicators = incident.get("indicators") or {}
+    if indicators:
+        story.append(Paragraph("Indicators of Compromise", styles["h2"]))
+        counts = indicators.get("counts", {}) or {}
+        tw = indicators.get("time_window", {}) or {}
+
+        def _pairs(items: list, key: str) -> str:
+            return (
+                ", ".join(
+                    f"{i.get(key)} ({i.get('count')})"
+                    for i in items[:5]
+                    if isinstance(i, dict)
+                )
+                or "none"
+            )
+
+        ioc_rows = [
+            ["Time window", f"{tw.get('start') or '?'}  ->  {tw.get('end') or '?'}"],
+            ["Affected hosts", ", ".join(indicators.get("hosts") or []) or "unknown"],
+            ["Top source IPs", _pairs(indicators.get("source_ips", []), "ip")],
+            ["Top target users", _pairs(indicators.get("target_users", []), "user")],
+            ["Top ports", _pairs(indicators.get("ports", []), "port")],
+            [
+                "Event counts",
+                "total={total_events}, failed_auth={failed_auth}, "
+                "success_auth={success_auth}, distinct_ips={distinct_source_ips}, "
+                "errors={error_count}, warnings={warning_count}".format(
+                    **{
+                        **{
+                            "total_events": 0, "failed_auth": 0, "success_auth": 0,
+                            "distinct_source_ips": 0, "error_count": 0,
+                            "warning_count": 0,
+                        },
+                        **counts,
+                    }
+                ),
+            ],
+        ]
+        ioc_table = Table(
+            [
+                [Paragraph(f"<b>{_esc(k)}</b>", styles["item"]),
+                 Paragraph(_esc(v), styles["item"])]
+                for k, v in ioc_rows
+            ],
+            colWidths=[1.6 * inch, 5.0 * inch],
+        )
+        ioc_table.setStyle(
+            TableStyle(
+                [
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#d1d5db")),
+                    ("ROWBACKGROUNDS", (0, 0), (-1, -1),
+                     [colors.white, colors.HexColor("#f3f4f6")]),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        story.append(ioc_table)
+        notable = indicators.get("notable_events") or []
+        if notable:
+            story.append(Spacer(1, 6))
+            story.append(Paragraph("<i>Notable events:</i>", styles["body"]))
+            story.append(
+                ListFlowable(
+                    [ListItem(Paragraph(_esc(n), styles["item"])) for n in notable],
+                    bulletType="bullet",
+                    leftIndent=18,
+                )
+            )
+
+    # --- Attack chain -----------------------------------------------------
+    story.append(Paragraph("Attack Chain", styles["h2"]))
+    attack_chain = incident.get("attack_chain") or []
     timeline = incident.get("attack_chain_timeline") or []
-    if timeline:
+    if attack_chain:
+        chain_items = []
+        for step in attack_chain:
+            if not isinstance(step, dict):
+                continue
+            actor = step.get("actor")
+            target = step.get("target")
+            tid = step.get("technique_id")
+            text = _esc(step.get("action") or "activity")
+            prefix = f"<b>{_esc(actor)}</b> " if actor else ""
+            suffix = f" &rarr; {_esc(target)}" if target else ""
+            tech = f" <i>[{_esc(tid)}]</i>" if tid else ""
+            ts = step.get("timestamp")
+            ts_txt = f"<font color='#6b7280'>{_esc(ts)} </font>" if ts else ""
+            chain_items.append(
+                ListItem(
+                    Paragraph(f"{ts_txt}{prefix}{text}{suffix}{tech}", styles["item"]),
+                    value=step.get("order") or (len(chain_items) + 1),
+                )
+            )
+        story.append(ListFlowable(chain_items, bulletType="1", leftIndent=18))
+    elif timeline:
         story.append(
             ListFlowable(
                 [
@@ -328,24 +480,54 @@ def render_incident_report(
             )
         )
     else:
-        story.append(Paragraph("No timeline reconstructed.", styles["body"]))
+        story.append(Paragraph("No attack chain reconstructed.", styles["body"]))
 
-    # --- Remediation steps ------------------------------------------------
+    # --- Prioritized remediation -----------------------------------------
     story.append(Paragraph("Recommended Remediation", styles["h2"]))
-    remediation = incident.get("remediation_steps") or []
-    if remediation:
+    remediation = incident.get("remediation") or {}
+    rem_sections = [
+        ("Immediate Containment", remediation.get("immediate_containment")),
+        ("Investigation", remediation.get("investigation")),
+        ("Hardening", remediation.get("hardening")),
+    ]
+    has_structured = any(items for _, items in rem_sections)
+    if has_structured:
+        for heading, items in rem_sections:
+            if not items:
+                continue
+            story.append(Paragraph(f"<b>{_esc(heading)}</b>", styles["body"]))
+            story.append(
+                ListFlowable(
+                    [ListItem(Paragraph(_esc(s), styles["item"])) for s in items],
+                    bulletType="bullet",
+                    leftIndent=18,
+                )
+            )
+    else:
+        flat = incident.get("remediation_steps") or []
+        if flat:
+            story.append(
+                ListFlowable(
+                    [ListItem(Paragraph(_esc(s), styles["item"])) for s in flat],
+                    bulletType="bullet",
+                    leftIndent=18,
+                )
+            )
+        else:
+            story.append(Paragraph("No remediation steps provided.", styles["body"]))
+
+    # --- False-positive assessment ---------------------------------------
+    fp_likelihood = incident.get("false_positive_likelihood")
+    fp_rationale = incident.get("false_positive_rationale")
+    if fp_likelihood or fp_rationale:
+        story.append(Paragraph("False-Positive Assessment", styles["h2"]))
         story.append(
-            ListFlowable(
-                [
-                    ListItem(Paragraph(_esc(step), styles["item"]))
-                    for step in remediation
-                ],
-                bulletType="bullet",
-                leftIndent=18,
+            Paragraph(
+                f"<b>Likelihood:</b> {_esc(str(fp_likelihood or 'n/a').upper())}. "
+                f"{_esc(fp_rationale or '')}",
+                styles["body"],
             )
         )
-    else:
-        story.append(Paragraph("No remediation steps provided.", styles["body"]))
 
     # --- Member anomalies table ------------------------------------------
     story.append(Paragraph("Member Anomalies (Evidence)", styles["h2"]))

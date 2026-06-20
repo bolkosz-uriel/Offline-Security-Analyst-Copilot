@@ -34,6 +34,26 @@ class IngestResponse(BaseModel):
     by_type: dict[str, int]
 
 
+class AnalyzeIncidentRequest(BaseModel):
+    """Optional overrides for an analyze run."""
+
+    model: Optional[str] = Field(
+        default=None,
+        description=(
+            "Ollama model tag to use (e.g. 'llama3.2:1b'). Defaults to the "
+            "server's configured model when omitted."
+        ),
+    )
+
+
+class OllamaModelsResponse(BaseModel):
+    """Locally available Ollama models plus the configured default."""
+
+    models: list[str] = Field(default_factory=list)
+    default: str
+    available: bool = True
+
+
 class ParsedLogResponse(BaseModel):
     """A normalized log row served from DuckDB."""
 

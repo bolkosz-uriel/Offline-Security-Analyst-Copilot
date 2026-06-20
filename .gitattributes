@@ -1,0 +1,9 @@
+# Treat binary assets as binary so Git never applies EOL (CRLF/LF) conversion.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.onnx binary
+*.duckdb binary
